@@ -1,37 +1,37 @@
-# Zigbee2MQTT: dispositivo saiu da rede (Telegram)
+# Zigbee2MQTT: device left the network (Telegram)
 
-Avisa no Telegram quando um dispositivo sai da rede Zigbee e permite abrir, renovar ou fechar o pareamento pelos botões da própria mensagem.
+Home Assistant blueprint that sends a Telegram message when a device leaves the Zigbee network and lets you open, renew or close pairing with the buttons in the message itself.
 
-[![Importar blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fandregoncalvespires%2Fz2m-device_leave%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fandregoncalvespires%2Fz2m_device_leave.yaml)
+[![Import blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Fandregoncalvespires%2Fz2m-device_leave%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fandregoncalvespires%2Fz2m_device_leave.yaml)
 
-## Requisitos
+## Requirements
 
-- Home Assistant 2026.3 ou mais recente
-- Zigbee2MQTT e integração MQTT
-- Integração Telegram bot em modo *polling* ou *webhooks* (em *broadcast* os botões não funcionam)
+- Home Assistant 2026.3 or later
+- Zigbee2MQTT and the MQTT integration
+- Telegram bot integration in *polling* or *webhooks* mode (the buttons do not work in *broadcast* mode)
 
-## Instalação
+## Installation
 
-1. Clique no botão acima ou vá em **Configurações > Automações e cenas > Blueprints > Importar blueprint** e cole:
+1. Click the button above, or go to **Settings > Automations & scenes > Blueprints > Import blueprint** and paste:
 
    ```
    https://github.com/andregoncalvespires/z2m-device_leave/blob/main/blueprints/automation/andregoncalvespires/z2m_device_leave.yaml
    ```
 
-   Use o endereço do arquivo, como acima. O endereço da página do repositório não funciona na importação.
+   Use the file address, as above. The address of the repository page does not work for importing.
 
-2. Crie uma automação a partir do blueprint e preencha os campos.
+2. Create an automation from the blueprint and fill in the fields.
 
-| Campo | Padrão | Descrição |
+| Field | Default | Description |
 |---|---|---|
-| Bot do Telegram | | Bot que envia o aviso |
-| Chat ID | | Chat que recebe o aviso |
-| Tópico base do Zigbee2MQTT | `zigbee2mqtt` | Igual ao `base_topic` do Zigbee2MQTT |
-| Nome da rede | `Zigbee` | Nome exibido nas mensagens |
-| Tempo de pareamento | 254 s | Tempo em que a rede fica aberta |
+| Telegram bot | | Bot that sends the alert |
+| Chat ID | | Chat that receives the alert |
+| Zigbee2MQTT base topic | `zigbee2mqtt` | Same as `base_topic` in Zigbee2MQTT |
+| Network name | `Zigbee` | Name shown in the messages |
+| Pairing time | 254 s | How long the network stays open |
 
-Tem mais de uma rede? Crie uma automação para cada uma, com o respectivo tópico base.
+More than one network? Create one automation for each, with its own base topic.
 
-## Limitação
+## Limitation
 
-O aviso depende do evento `device_leave`, enviado quando o dispositivo sai da rede. Bateria descarregada, falta de energia ou perda de sinal normalmente não geram esse evento.
+The alert depends on the `device_leave` event, sent when a device leaves the network. A dead battery, a power cut or loss of signal normally does not trigger it.

@@ -1,15 +1,15 @@
 blueprint:
-  name: Zigbee2MQTT - Dispositivo saiu da rede (Telegram)
+  name: Zigbee2MQTT - Device left the network (Telegram)
   description: >-
-    Avisa no Telegram quando um dispositivo sai da rede Zigbee do Zigbee2MQTT e
-    permite abrir, renovar ou fechar o pareamento pelos botões da mensagem.
+    Sends a Telegram message when a device leaves your Zigbee2MQTT network and
+    lets you open, renew or close pairing with the buttons in the message.
 
 
-    Tem mais de uma rede? Crie uma automação para cada uma.
+    More than one network? Create one automation for each.
 
 
-    **Requisitos:** integrações MQTT e Telegram bot. O bot precisa estar em modo
-    *polling* ou *webhooks*; em *broadcast* os botões não funcionam.
+    **Requirements:** MQTT and Telegram bot integrations. The bot must run in
+    *polling* or *webhooks* mode; the buttons do not work in *broadcast* mode.
   domain: automation
   author: andregoncalvespires
   source_url: https://github.com/andregoncalvespires/z2m-device_leave/blob/main/blueprints/automation/andregoncalvespires/z2m_device_leave.yaml
@@ -17,35 +17,35 @@ blueprint:
     min_version: 2026.3.0
   input:
     bot:
-      name: Bot do Telegram
-      description: Bot usado para enviar o aviso e responder aos botões.
+      name: Telegram bot
+      description: Bot used to send the alert and answer the buttons.
       selector:
         config_entry:
           integration: telegram_bot
     chat_id:
       name: Chat ID
       description: >-
-        ID do chat que receberá o aviso. Precisa estar entre os chats permitidos
-        do bot. IDs de grupo são negativos.
+        ID of the chat that receives the alert. It must be one of the bot's
+        allowed chats. Group IDs are negative.
       selector:
         text:
     topico_base:
-      name: Tópico base do Zigbee2MQTT
+      name: Zigbee2MQTT base topic
       description: >-
-        Igual ao `base_topic` nas configurações de MQTT do Zigbee2MQTT, sem barra
-        no final.
+        Same as `base_topic` in the Zigbee2MQTT MQTT settings, without a trailing
+        slash.
       default: zigbee2mqtt
       selector:
         text:
     nome_rede:
-      name: Nome da rede
-      description: Nome exibido nas mensagens.
+      name: Network name
+      description: Name shown in the messages.
       default: Zigbee
       selector:
         text:
     tempo:
-      name: Tempo de pareamento
-      description: Por quanto tempo a rede fica aberta a novos dispositivos.
+      name: Pairing time
+      description: How long the network stays open to new devices.
       default: 254
       selector:
         number:
@@ -58,75 +58,75 @@ mode: queued
 max: 20
 
 trigger_variables:
-  topico_base: !input topico_base
+  base_topic: !input topico_base
 
 variables:
   bot: !input bot
   chat_id: !input chat_id
-  nome_rede: !input nome_rede
-  tempo: !input tempo
+  network_name: !input nome_rede
+  duration: !input tempo
 
 triggers:
-  # Dispositivo saiu da rede
+  # Device left the network
   - trigger: mqtt
-    id: saiu
-    topic: "{{ topico_base }}/bridge/event"
+    id: left
+    topic: "{{ base_topic }}/bridge/event"
     value_template: "{{ value_json.type }}"
     payload: device_leave
-  # Resposta do Zigbee2MQTT ao pedido de pareamento
+  # Zigbee2MQTT response to the pairing request
   - trigger: mqtt
-    id: resposta
-    topic: "{{ topico_base }}/bridge/response/permit_join"
-  # Botão pressionado no Telegram
+    id: response
+    topic: "{{ base_topic }}/bridge/response/permit_join"
+  # Button pressed in Telegram
   - trigger: event
-    id: botao
+    id: button
     event_type: telegram_callback
 
 actions:
   - choose:
-      # 1) Dispositivo saiu: envia o aviso com os botões
+      # 1) Device left: send the alert with buttons
       - conditions:
           - condition: trigger
-            id: saiu
+            id: left
         sequence:
           - variables:
-              dispositivo: "{{ trigger.payload_json.data }}"
+              device: "{{ trigger.payload_json.data }}"
           - action: telegram_bot.send_message
             data:
               config_entry_id: "{{ bot }}"
               chat_id: "{{ chat_id }}"
               parse_mode: html
               message: >-
-                ⚠️ <b>Dispositivo saiu da rede Zigbee</b>
+                ⚠️ <b>Device left the Zigbee network</b>
 
 
-                Nome: <b>{{ dispositivo.friendly_name | default('desconhecido') | e }}</b>
+                Name: <b>{{ device.friendly_name | default('unknown') | e }}</b>
 
-                IEEE: <code>{{ dispositivo.ieee_address }}</code>
+                IEEE: <code>{{ device.ieee_address }}</code>
 
-                Rede: {{ nome_rede | e }}
+                Network: {{ network_name | e }}
 
-                Hora: {{ now().strftime('%d/%m %H:%M:%S') }}
+                Time: {{ now().strftime('%Y-%m-%d %H:%M:%S') }}
 
 
-                Deseja abrir o pareamento desta rede?
+                Do you want to open pairing on this network?
               inline_keyboard:
-                - "🔓 Abrir pareamento:/z2m_abrir {{ topico_base }}"
-                - "Agora não:/z2m_ignorar {{ topico_base }}"
+                - "🔓 Open pairing:/z2m_open {{ base_topic }}"
+                - "Not now:/z2m_ignore {{ base_topic }}"
 
-      # 2) Botão pressionado (somente os desta rede)
+      # 2) Button pressed (this network only)
       - conditions:
           - condition: trigger
-            id: botao
+            id: button
           - condition: template
             value_template: >-
               {{ (trigger.event.data.data | default('', true)) in
-                 ['/z2m_abrir ' ~ topico_base,
-                  '/z2m_fechar ' ~ topico_base,
-                  '/z2m_ignorar ' ~ topico_base] }}
+                 ['/z2m_open ' ~ base_topic,
+                  '/z2m_close ' ~ base_topic,
+                  '/z2m_ignore ' ~ base_topic] }}
         sequence:
           - variables:
-              comando: "{{ trigger.event.data.data.split()[0] }}"
+              command: "{{ trigger.event.data.data.split()[0] }}"
               msg_chat: "{{ trigger.event.data.chat_id }}"
               msg_id: "{{ trigger.event.data.message.message_id }}"
           - action: telegram_bot.answer_callback_query
@@ -135,14 +135,14 @@ actions:
               config_entry_id: "{{ bot }}"
               callback_query_id: "{{ trigger.event.data.id }}"
               message: >-
-                {{ {'/z2m_abrir': 'Abrindo pareamento...',
-                    '/z2m_fechar': 'Fechando pareamento...',
-                    '/z2m_ignorar': 'Ok, pareamento não foi alterado'}[comando] }}
+                {{ {'/z2m_open': 'Opening pairing...',
+                    '/z2m_close': 'Closing pairing...',
+                    '/z2m_ignore': 'OK, pairing was not changed'}[command] }}
           - if:
               - condition: template
-                value_template: "{{ comando == '/z2m_ignorar' }}"
+                value_template: "{{ command == '/z2m_ignore' }}"
             then:
-              # Reescreve a mesma mensagem, agora sem os botões
+              # Rewrite the same message, now without buttons
               - action: telegram_bot.edit_message
                 data:
                   config_entry_id: "{{ bot }}"
@@ -151,19 +151,19 @@ actions:
                   parse_mode: html
                   message: "{{ trigger.event.data.message.text | e }}"
             else:
-              # "transaction" volta na resposta e diz qual mensagem atualizar
+              # "transaction" is echoed in the response and tells which message to update
               - action: mqtt.publish
                 data:
-                  topic: "{{ topico_base }}/bridge/request/permit_join"
+                  topic: "{{ base_topic }}/bridge/request/permit_join"
                   payload: >-
-                    {{ {'time': tempo | int if comando == '/z2m_abrir' else 0,
+                    {{ {'time': duration | int if command == '/z2m_open' else 0,
                         'transaction': 'telegram:' ~ msg_chat ~ ':' ~ msg_id} | to_json }}
 
-      # 3) Zigbee2MQTT respondeu: atualiza os botões da mensagem
+      # 3) Zigbee2MQTT responded: update the message buttons
       - conditions:
           - condition: trigger
-            id: resposta
-          # Ignora pareamentos abertos por outros meios (ex.: interface do Z2M)
+            id: response
+          # Ignore pairing opened by other means (e.g. the Z2M frontend)
           - condition: template
             value_template: >-
               {{ (trigger.payload_json.transaction | default('') | string).startswith('telegram:') }}
@@ -172,7 +172,7 @@ actions:
               msg_chat: "{{ trigger.payload_json.transaction.split(':')[1] }}"
               msg_id: "{{ trigger.payload_json.transaction.split(':')[2] }}"
               ok: "{{ trigger.payload_json.status == 'ok' }}"
-              segundos: "{{ trigger.payload_json.get('data', {}).get('time', 0) }}"
+              seconds_open: "{{ trigger.payload_json.get('data', {}).get('time', 0) }}"
           - choose:
               - conditions: "{{ not ok }}"
                 sequence:
@@ -182,9 +182,9 @@ actions:
                       chat_id: "{{ msg_chat }}"
                       parse_mode: html
                       message: >-
-                        ❌ Falha ao alterar o pareamento da rede {{ nome_rede | e }}:
-                        {{ trigger.payload_json.error | default('erro desconhecido') | e }}
-              - conditions: "{{ segundos | int(0) > 0 }}"
+                        ❌ Failed to change pairing on network {{ network_name | e }}:
+                        {{ trigger.payload_json.error | default('unknown error') | e }}
+              - conditions: "{{ seconds_open | int(0) > 0 }}"
                 sequence:
                   - action: telegram_bot.edit_replymarkup
                     continue_on_error: true
@@ -193,8 +193,8 @@ actions:
                       chat_id: "{{ msg_chat }}"
                       message_id: "{{ msg_id }}"
                       inline_keyboard:
-                        - "🔒 Fechar (aberto até {{ (now() + timedelta(seconds=segundos | int)).strftime('%Hh%M') }}):/z2m_fechar {{ topico_base }}"
-                        - "🔄 Renovar pareamento:/z2m_abrir {{ topico_base }}"
+                        - "🔒 Close (open until {{ (now() + timedelta(seconds=seconds_open | int)).strftime('%Hh%M') }}):/z2m_close {{ base_topic }}"
+                        - "🔄 Renew pairing:/z2m_open {{ base_topic }}"
             default:
               - action: telegram_bot.edit_replymarkup
                 continue_on_error: true
@@ -203,4 +203,4 @@ actions:
                   chat_id: "{{ msg_chat }}"
                   message_id: "{{ msg_id }}"
                   inline_keyboard:
-                    - "🔓 Fechado. Abrir novamente:/z2m_abrir {{ topico_base }}"
+                    - "🔓 Closed. Open again:/z2m_open {{ base_topic }}"
