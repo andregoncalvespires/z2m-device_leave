@@ -12,7 +12,7 @@ blueprint:
     *polling* ou *webhooks*; em *broadcast* os botões não funcionam.
   domain: automation
   author: andregoncalvespires
-  source_url: https://github.com/andregoncalvespires/z2_-device_leave/blob/main/blueprints/automation/andregoncalvespires/z2m_device_leave.yaml
+  source_url: https://github.com/andregoncalvespires/z2m-device_leave/blob/main/blueprints/automation/andregoncalvespires/z2m_device_leave.yaml
   homeassistant:
     min_version: 2026.3.0
   input:
